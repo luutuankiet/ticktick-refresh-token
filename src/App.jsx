@@ -7,34 +7,12 @@ import Checkbox from './components/Checkbox';
 import InputBox from './components/InputBox';
 
 const allScopes = [
-  'ugc-image-upload',
-  'user-read-recently-played',
-  'user-top-read',
-  'user-read-playback-position',
-  'user-read-playback-state',
-  'user-modify-playback-state',
-  'user-read-currently-playing',
-  'app-remote-control',
-  'playlist-modify-public',
-  'playlist-modify-private',
-  'playlist-read-private',
-  'playlist-read-collaborative',
-  'user-follow-modify',
-  'user-follow-read',
-  'user-library-modify',
-  'user-library-read',
-  'user-read-email',
-  'user-read-private',
-  'streaming',
+  'tasks:write',
+  'tasks:read',
 ];
 
-const allScopesAlias = 'all';
-
 // Get the callback uri to give to spotify
-let callbackUri = window.location.href.split('/').slice(0, 4).join('/');
-
-// if the callback uri ends with a slash, remove it
-callbackUri = callbackUri.endsWith('/') ? callbackUri.slice(0, callbackUri.length - 1) : callbackUri;
+let callbackUri = window.location.origin + import.meta.env.BASE_URL;
 
 const App = () => {
   const [clientId, setClientId] = useState('');
@@ -63,18 +41,11 @@ const App = () => {
    * @param {string[]} newScopes
    */
   const setScopes = (...newScopes) => {
-    if (newScopes.length && allScopes.every((s) => newScopes.includes(s))) {
-      setSearchParams((params) => {
-        params.set('scope', allScopesAlias);
-        return params;
-      });
-    } else {
-      setSearchParams((params) => {
-        params.delete('scope');
-        newScopes.forEach((s) => params.append('scope', s));
-        return params;
-      });
-    }
+    setSearchParams((params) => {
+      params.delete('scope');
+      newScopes.forEach((s) => params.append('scope', s));
+      return params;
+    });
   };
 
   /**
@@ -85,7 +56,7 @@ const App = () => {
   const hasScope = (scope) => scopes.includes(scope);
 
   // sets the "select all" checkbox to true if all scopes are selected
-  const allSelected = hasScope(allScopesAlias);
+  const allSelected = allScopes.every((s) => scopes.includes(s));
 
   /**
    * Gets the access token from the API
@@ -93,16 +64,17 @@ const App = () => {
    * @returns {Promise<Object>} The response from the API containing the access token
    */
   const getTokens = () => axios.post(
-    'https://accounts.spotify.com/api/token',
+    'https://ticktick.com/oauth/token',
     QueryString.stringify({
+      client_id: clientId,
+      client_secret: clientSecret,
       code,
-      redirect_uri: callbackUri,
       grant_type: 'authorization_code',
+      redirect_uri: callbackUri,
     }),
     {
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
-        Authorization: `Basic ${new Buffer.from(`${clientId}:${clientSecret}`).toString('base64')}`,
       },
     },
   );
@@ -158,13 +130,13 @@ const App = () => {
   }, [clientId, clientSecret]);
 
   /**
-   * Gets the data from the Spotify API if the access token is set
+   * Gets the data from the TickTick API if the access token is set
    */
   useEffect(() => {
     if (accessToken.length > 0) {
       axios({
         method: 'get',
-        url: 'https://api.spotify.com/v1/me',
+        url: 'https://api.ticktick.com/open/v1/project',
         headers: {
           Authorization: `Bearer ${accessToken}`,
         },
@@ -229,9 +201,6 @@ const App = () => {
       return setScopes(...scopes.filter((s) => s !== name));
     }
 
-    if (allSelected) {
-      return setScopes(...allScopes.filter((s) => s !== name));
-    }
 
     return setScopes(...scopes, name);
   };
@@ -248,13 +217,11 @@ const App = () => {
     sessionStorage.setItem('clientId', clientId);
     sessionStorage.setItem('clientSecret', clientSecret);
 
-    const selectedScopes = allSelected ? allScopes : scopes;
+    const selectedScopes = scopes;
     sessionStorage.setItem('scope', JSON.stringify(selectedScopes));
 
-    /** we include the clientId and the clientSecret in the
-     *  redirect uri to avoid having to store them in the browser */
     const scope = selectedScopes.join(' ');
-    const queryString = `https://accounts.spotify.com/authorize?response_type=code&client_id=${clientId}&scope=${encodeURIComponent(scope)}&redirect_uri=${callbackUri}`;
+    const queryString = `https://ticktick.com/oauth/authorize?scope=${encodeURIComponent(scope)}&client_id=${clientId}&state=state&redirect_uri=${callbackUri}&response_type=code`;
     window.location.replace(queryString);
   };
 
@@ -262,19 +229,13 @@ const App = () => {
     <div className="flex h-screen text-white m-5">
       <div className="m-auto md:w-2/3 max-w-[1024px] grid grid-cols-1 gap-3">
         <div className="flex-1 text-4xl bg-slate-700 rounded-xl p-5 text-center underline">
-          Get your spotify refresh token!
+          Get your TickTick refresh token!
         </div>
         <div className="flex-1 bg-slate-700 rounded-xl p-5 text-base text-center no-underline">
           If this app helps you at all, feel free to star
           {' '}
-          <a href="https://github.com/alecchendev/spotify-refresh-token" target="_blank" rel="noreferrer" className="underline">the repo</a>
-          !
-          Special thanks to
-          {' '}
-          <a href="https://github.com/Acorn221" target="_blank" rel="noreferrer" className="underline">James Arnott</a>
-          {' '}
-          for contributing to this project.
-
+          <a href="https://github.com/alecchendev/spotify-refresh-token" target="_blank" rel="noreferrer" className="underline">the original repo</a>
+          ! This is a repurposed version for TickTick.
         </div>
         <div className="flex-1 text-xl bg-red-500 rounded-xl p-5 text-center underline">
           Warning, this is not a secure way to get your refresh token! Do not use this with your production keys!
@@ -307,14 +268,14 @@ const App = () => {
         )}
         {outputs.filled && (
           <div className="flex-1 bg-slate-700 rounded-xl p-5 text-center">
-            <div className="text-2xl underline">Example Output</div>
+            <div className="text-2xl underline">Example Output (from TickTick API)</div>
             <textarea className="w-3/4 text-sm text-black m-2 p-1 h-64" readOnly value={JSON.stringify(outputs.data, null, 2)} />
           </div>
         )}
         {refreshToken.length === 0 && ( // only show the reminder if the user hasn't gotten the refresh token yet
         <div className="grid md:grid-cols-2 grid-cols-1 gap-2">
-          <a href="https://developer.spotify.com/dashboard/applications" target="_blank" rel="noreferrer" className="flex-1 bg-slate-700 rounded-xl p-5 text-center hover:bg-slate-600">
-            <div className="text-2xl underline">Click here to go to the developer dashboard</div>
+          <a href="https://developer.ticktick.com/oauth" target="_blank" rel="noreferrer" className="flex-1 bg-slate-700 rounded-xl p-5 text-center hover:bg-slate-600">
+            <div className="text-2xl underline">Click here to go to the TickTick developer console</div>
           </a>
           <CopyToClipboard text={callbackUri}>
             <div className="flex-1 bg-slate-700 rounded-xl p-5 text-center cursor-pointer hover:bg-slate-600">

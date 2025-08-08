@@ -1,9 +1,9 @@
 {
-  "name": "vite-project",
+  "name": "ticktick-refresh-token",
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "homepage": "http://alecchendev.github.io/spotify-refresh-token",
+  "homepage": "http://luutuankiet.github.io/ticktick-refresh-token",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
